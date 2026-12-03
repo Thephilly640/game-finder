@@ -75,7 +75,7 @@ def team_name(url, lg, names):
             names[key] = ALIAS.get(n, n)
     return names.get(key, "")
 
-def network(comp, lg=""):
+def network(comp, lg="", teams=None):
     """Best TV network string for a competition."""
     b = get(ref(comp.get("broadcasts"))) if ref(comp.get("broadcasts")) else None
     items = sorted((b or {}).get("items", []), key=lambda x: x.get("priority", 99))
@@ -98,11 +98,12 @@ def network(comp, lg=""):
                 if n and n not in loc[m]:
                     loc[m].append(n)
         local = []
-        for n in loc["Home"][:1] + loc["Away"][:1]:
-            if n not in local:
-                local.append(n)
-        if local:
-            return "Local: " + " / ".join(local), False
+        for side, team in (("Home", (teams or ("", ""))[1]), ("Away", (teams or ("", ""))[0])):
+            for n in loc[side][:1]:
+                if n and n not in [x.split(": ")[-1] for x in local]:
+                    local.append((team + ": " if team else "") + n)
+        if local:  # home team first, each channel labeled with its team
+            return " / ".join(reversed(local)) if len(local) == 2 and local[0].startswith((teams or ("", ""))[0] + ":") else " / ".join(local), False
     s = " / ".join(names)
     if lg in ("nfl", "nba") and s == "NBC":
         s = "NBC / Peacock"
@@ -208,7 +209,7 @@ def sync_football(lg, slug, days, names, static_rows, base=FB):
             by_teams.setdefault(frozenset(split_teams(g[3])), []).append(g)
     have_day = {(t, parse_dt(g[0]).date()) for g in static_rows if g[2] == lg for t in split_teams(g[3])}
     def one(e):
-        net, is_tv = network(e["c"], lg)
+        net, is_tv = network(e["c"], lg, (e["away"], e["home"]))
         teams = frozenset((e["away"], e["home"]))
         if "" in teams:
             return None
@@ -498,7 +499,7 @@ def main():
 
     sched = old.get("sched", [])
     sched_at = old.get("schedAt", "")
-    if older("schedAt", 2.9) or "nba2" not in old.get("schedLg", []) or "tbd" not in old.get("schedLg", []) or "nba3" not in old.get("schedLg", []):  # also runs once to pick up a newly added league
+    if older("schedAt", 2.9) or "nba2" not in old.get("schedLg", []) or "tbd" not in old.get("schedLg", []) or "nba4" not in old.get("schedLg", []):  # also runs once to pick up a newly added league
         base_rows = G
         RANKED.update(ap_ranks(names)[0])
         new = []
@@ -570,7 +571,7 @@ def main():
         ERRORS.append("golf: " + repr(e)[:80])
         golf = old.get("golf", [])
 
-    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba3"], sched=sched, finals=finals, spreads=spreads, R=R, races=races, golf=golf,
+    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba4"], sched=sched, finals=finals, spreads=spreads, R=R, races=races, golf=golf,
                 stats=dict(events=len(evs), matched=len(matched), finals=len(finals), spreads=len(spreads), sched=len(sched),
                            races=len(races), golf=len(golf), poll=poll), errors=ERRORS[:12])
     json.dump(names, open(npath, "w"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
