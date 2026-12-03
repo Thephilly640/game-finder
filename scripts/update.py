@@ -89,6 +89,20 @@ def network(comp, lg=""):
             names.append(n)
     if lg == "nba":  # ESPN also lists every team's local stream (Bucks App, DAZN, ClipperVision...): show national channels only
         names = [n for n in names if n in NBA_NATIONAL]
+    if lg == "nba" and not names:  # no national channel: show the home and away local TV channels (not streaming apps)
+        loc = {"Home": [], "Away": []}
+        for i in items:
+            m = (i.get("market") or {}).get("type")
+            if (i.get("type") or {}).get("shortName") == "TV" and m in loc:
+                n = i.get("station") or (i.get("media") or {}).get("shortName") or ""
+                if n and n not in loc[m]:
+                    loc[m].append(n)
+        local = []
+        for n in loc["Home"][:1] + loc["Away"][:1]:
+            if n not in local:
+                local.append(n)
+        if local:
+            return "Local: " + " / ".join(local), False
     s = " / ".join(names)
     if lg in ("nfl", "nba") and s == "NBC":
         s = "NBC / Peacock"
@@ -484,7 +498,7 @@ def main():
 
     sched = old.get("sched", [])
     sched_at = old.get("schedAt", "")
-    if older("schedAt", 2.9) or "nba2" not in old.get("schedLg", []) or "tbd" not in old.get("schedLg", []):  # also runs once to pick up a newly added league
+    if older("schedAt", 2.9) or "nba2" not in old.get("schedLg", []) or "tbd" not in old.get("schedLg", []) or "nba3" not in old.get("schedLg", []):  # also runs once to pick up a newly added league
         base_rows = G
         RANKED.update(ap_ranks(names)[0])
         new = []
@@ -556,7 +570,7 @@ def main():
         ERRORS.append("golf: " + repr(e)[:80])
         golf = old.get("golf", [])
 
-    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd"], sched=sched, finals=finals, spreads=spreads, R=R, races=races, golf=golf,
+    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba3"], sched=sched, finals=finals, spreads=spreads, R=R, races=races, golf=golf,
                 stats=dict(events=len(evs), matched=len(matched), finals=len(finals), spreads=len(spreads), sched=len(sched),
                            races=len(races), golf=len(golf), poll=poll), errors=ERRORS[:12])
     json.dump(names, open(npath, "w"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
