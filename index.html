@@ -3,7 +3,7 @@
 <title>Game Finder</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#07101e">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180-v2.png">
 <meta name="apple-mobile-web-app-title" content="Games">
@@ -12,28 +12,29 @@
 <style>
 /* Layout: one-screen phone app — sticky header (title, search, series chips), scrolling day-grouped game list */
 :root{
-  --past:#e6d9c6;--pastfg:#6b5644;
-  --bg:#f6eee1;--card:#fffaf2;--fg:#2a1b12;--muted:#7a6454;--line:#e2d2bb;--field:#fffaf2;
-  --accent:#c2410c;--star:#d9930b;--live:#c72e2e;--glow:.5;
+  --past:#d5e3ef;--pastfg:#5b7389;
+  --bg:#e8f1f9;--card:#f8fbfe;--fg:#13263a;--muted:#566f86;--line:#c6d8e8;--field:#f8fbfe;
+  --accent:#1f6fb2;--onaccent:#fff;--snow:110,160,205;--star:#d9930b;--live:#c72e2e;--glow:.5;
   --sky1:#f6eee1;--sky2:#f6dcbc;--sky3:#efbf93;--r1:#d8a98c;--r2:#c08463;--r3:#8e4a26;--r3o:.55;--fgo:.62;--ground:#7a4a2a;--stone:#7a6a5a;--stonelit:#c9a27a;--staro:0;--moono:0;--smoke:#9a8a7c;--smokeo:.14;
   --golf:#6a42a8;--nascar:#b3321d;--f1:#1d5fb8;--nfl:#4a6b2a;--ncaa:#a0600f;--nba:#0f766e;
   --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,-apple-system,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#000;--card:#231812;--fg:#f4e7d4;--muted:#b9a38f;--line:#3a2a1e;--field:#2c1f16;
-  --accent:#ff8a3d;--star:#f5b942;--live:#ff6b6b;--glow:.95;
+  --bg:#07101e;--card:#111d30;--fg:#eaf2fb;--muted:#9db3c9;--line:#22344d;--field:#16243a;
+  --accent:#5db4f5;--onaccent:#04121f;--snow:255,255,255;--star:#f5c85a;--live:#ff6b6b;--glow:.95;
   --sky1:#17100b;--sky2:#24141a;--sky3:#4a2116;--r1:#2e1a1e;--r2:#26150f;--r3:#1c100a;--r3o:.9;--fgo:.85;--ground:#140c07;--stone:#3a322c;--stonelit:#a8683a;--staro:.85;--moono:.9;--smoke:#6b5d55;--smokeo:.2;
-  --past:#100a07;--pastfg:#9a8775;
+  --past:#0a1424;--pastfg:#8da2b8;
   --golf:#c9a0e8;--nascar:#ff8566;--f1:#78aef5;--nfl:#9bcf6a;--ncaa:#e8b45c;--nba:#4fd1c5;color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#000;--card:#231812;--fg:#f4e7d4;--muted:#b9a38f;--line:#3a2a1e;--field:#2c1f16;
-  --accent:#ff8a3d;--star:#f5b942;--live:#ff6b6b;--glow:.95;
+  --bg:#07101e;--card:#111d30;--fg:#eaf2fb;--muted:#9db3c9;--line:#22344d;--field:#16243a;
+  --accent:#5db4f5;--onaccent:#04121f;--snow:255,255,255;--star:#f5c85a;--live:#ff6b6b;--glow:.95;
   --sky1:#17100b;--sky2:#24141a;--sky3:#4a2116;--r1:#2e1a1e;--r2:#26150f;--r3:#1c100a;--r3o:.9;--fgo:.85;--ground:#140c07;--stone:#3a322c;--stonelit:#a8683a;--staro:.85;--moono:.9;--smoke:#6b5d55;--smokeo:.2;
-  --past:#100a07;--pastfg:#9a8775;
+  --past:#0a1424;--pastfg:#8da2b8;
   --golf:#c9a0e8;--nascar:#ff8566;--f1:#78aef5;--nfl:#9bcf6a;--ncaa:#e8b45c;--nba:#4fd1c5;color-scheme:dark}
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.35;-webkit-tap-highlight-color:transparent}
-.app{max-width:560px;margin:0 auto}
+.app{max-width:560px;margin:0 auto;position:relative;z-index:1}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-inline:16px;padding-block:14px 16px;border-bottom:0}
 body.calv header{position:static}
 header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-conic-gradient(var(--fg) 0 25%,var(--bg) 0 50%) 0 0/16px 16px;opacity:.85}
@@ -41,7 +42,7 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;ba
 .brand svg{width:34px;height:34px;flex:none}
 h1{font-style:italic;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;font-size:1.6rem}
 .count{white-space:nowrap}
-.v2b{font-size:.55em;vertical-align:.35em;background:var(--accent);color:#fff;border-radius:6px;padding:1px 6px;letter-spacing:.06em;font-style:normal}
+.v2b{font-size:.55em;vertical-align:.35em;background:var(--accent);color:var(--onaccent);border-radius:6px;padding:1px 6px;letter-spacing:.06em;font-style:normal}
 .xp{margin-top:8px;font:700 .82rem var(--body);border:1.5px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 12px;cursor:pointer}
 .t10{list-style:none;margin:8px 0 0;padding:0;counter-reset:p}
 .t10 li{counter-increment:p;display:flex;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);font-size:.92rem}
@@ -61,7 +62,7 @@ h1{font-style:italic;text-transform:uppercase;letter-spacing:.03em;white-space:n
 .game.past .score .w{color:var(--fg)}
 .wel h3{margin:14px 0 4px;font:700 1rem var(--body);color:var(--fg);text-transform:none;letter-spacing:0}
 .wel p{margin:0 0 6px;font:400 .95rem/1.4 var(--body);color:var(--fg);text-transform:none;letter-spacing:0}
-.wel .go{margin-top:16px;width:100%;font:700 1rem var(--body);border:0;background:var(--accent);color:#fff;border-radius:12px;padding:12px;cursor:pointer}
+.wel .go{margin-top:16px;width:100%;font:700 1rem var(--body);border:0;background:var(--accent);color:var(--onaccent);border-radius:12px;padding:12px;cursor:pointer}
 .lnk{background:none;border:0;padding:0;font:inherit;color:var(--muted);text-decoration:underline;cursor:pointer}
 .share:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -186,6 +187,7 @@ body{background:var(--bg)}
 </style>
 <script data-goatcounter="https://gamefinder.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head><body>
+<canvas id="snow" aria-hidden="true"></canvas>
 <div class="app">
   <header>
     <div class="top"><div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#14181a"/><g transform="translate(8 10)"><path d="M0 4h44v24H0z" fill="#f5f5f0"/><path d="M0 4h11v8H0zM22 4h11v8H22zM11 12h11v8H11zM33 12h11v8H33zM0 20h11v8H0zM22 20h11v8H22z" fill="#14181a"/></g><ellipse cx="34" cy="40" rx="20" ry="11" transform="rotate(-18 34 40)" fill="#8b4a1f"/><path d="M26 40h16" stroke="#f5f5f0" stroke-width="2" transform="rotate(-18 34 40)"/><path d="M4 44h16M6 50h12M10 56h8" stroke="#e0352a" stroke-width="3" stroke-linecap="round"/></svg><h1>Game Finder</h1></div><span class="count" id="count"></span></div>
@@ -790,7 +792,7 @@ document.addEventListener("visibilitychange",()=>{
   const root=document.documentElement,b=$("theme"),mq=matchMedia("(prefers-color-scheme: dark)");
   const cur=()=>root.dataset.theme||(mq.matches?"dark":"light");
   const paint=()=>{const d=cur()==="dark";b.textContent=d?"☀":"☾";b.setAttribute("aria-label",d?"Switch to normal mode":"Switch to dark mode");
-    const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=d?"#000000":"#f6eee1"};
+    const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=d?"#07101e":"#e8f1f9"};
   try{const t=localStorage.getItem("theme");if(t==="dark"||t==="light")root.dataset.theme=t}catch(e){}
   b.addEventListener("click",()=>{const n=cur()==="dark"?"light":"dark";root.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}paint()});
   paint();
@@ -840,6 +842,46 @@ rb.addEventListener("click",async()=>{
   }
   rb.disabled=false;rb.textContent="↻ Get new games";
 });
+
+// Winter snow: a small canvas behind the page. About 40 flakes, 30 frames a second, stops when the tab is hidden.
+(function(){
+  const cv=document.getElementById("snow");if(!cv||!cv.getContext)return;
+  const cx=cv.getContext("2d"),still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W=0,H=0,flakes=[],rgb="255,255,255",last=0,tick=0,raf=0;
+  function size(){
+    const dpr=Math.min(window.devicePixelRatio||1,1.5);W=window.innerWidth;H=window.innerHeight;
+    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cx.setTransform(dpr,0,0,dpr,0,0);
+    const n=Math.max(18,Math.min(44,Math.round(W/9)));
+    while(flakes.length<n)flakes.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.6,v:.35+Math.random()*.9,p:Math.random()*6.28,s:.4+Math.random()*.8});
+    flakes.length=n;
+  }
+  function flake(f){
+    cx.globalAlpha=.35+f.r/4.2;
+    if(f.r<2.3){cx.beginPath();cx.arc(f.x,f.y,f.r,0,6.2832);cx.fill();return}
+    const a=f.r*1.6;cx.lineWidth=1;cx.beginPath();
+    for(let k=0;k<3;k++){const t=k*1.0472+f.p*.15;cx.moveTo(f.x-Math.cos(t)*a,f.y-Math.sin(t)*a);cx.lineTo(f.x+Math.cos(t)*a,f.y+Math.sin(t)*a)}
+    cx.stroke();
+  }
+  function draw(){
+    cx.clearRect(0,0,W,H);cx.fillStyle=cx.strokeStyle="rgb("+rgb+")";
+    flakes.forEach(flake);cx.globalAlpha=1;
+  }
+  function step(ts){
+    raf=requestAnimationFrame(step);
+    if(ts-last<33)return;last=ts;
+    if(++tick%90===0){const c=getComputedStyle(document.documentElement).getPropertyValue("--snow").trim();if(c)rgb=c}
+    flakes.forEach(f=>{f.y+=f.v;f.p+=.02*f.s;f.x+=Math.sin(f.p)*.35;if(f.y>H+6){f.y=-6;f.x=Math.random()*W}if(f.x<-6)f.x=W+6;if(f.x>W+6)f.x=-6});
+    draw();
+  }
+  function go(){if(!raf&&!still&&!document.hidden)raf=requestAnimationFrame(step)}
+  function stop(){if(raf){cancelAnimationFrame(raf);raf=0}}
+  size();
+  const c0=getComputedStyle(document.documentElement).getPropertyValue("--snow").trim();if(c0)rgb=c0;
+  draw();go();
+  window.addEventListener("resize",()=>{size();draw()});
+  document.addEventListener("visibilitychange",()=>document.hidden?stop():go());
+  document.addEventListener("click",()=>setTimeout(()=>{const c=getComputedStyle(document.documentElement).getPropertyValue("--snow").trim();if(c){rgb=c;if(still)draw()}},60));
+})();
 </script>
 </body>
 </html>
