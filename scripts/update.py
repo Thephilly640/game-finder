@@ -18,6 +18,7 @@ FB = CORE + "football/leagues/"
 RC = CORE + "racing/leagues/"
 GF = CORE + "golf/leagues/"
 BB = CORE + "basketball/leagues/"
+SITE = "https://site.api.espn.com/apis/site/v2/sports/football/"
 NBA_DAYS = 14  # NBA shows the next 14 days (about 12 games a day)
 NBA_KEEP = 7   # and keeps 7 days of finished games
 ALIAS = {"Massachusetts": "UMass", "Connecticut": "UConn", "Hawai'i": "Hawaii", "San José State": "San Jose State",
@@ -108,6 +109,35 @@ def network(comp, lg="", teams=None):
     if lg in ("nfl", "nba") and s == "NBC":
         s = "NBC / Peacock"
     return s, bool(tv)
+
+def fetch_weather(names, today):
+    """ESPN's forecast for NFL and college games in the next 9 days: {(date, teams): [temp F, text, condition id]} (dome games: [None, "Indoors", 0])."""
+    out = {}
+    jobs = [(lg, slug, extra, today + timedelta(days=i)) for lg, slug, extra in (("nfl", "nfl", ""), ("ncaa", "college-football", "&groups=80")) for i in range(10)]
+    # ESPN's scoreboard takes one date at a time (a date range gets HTTP 400)
+    boards = pmap(lambda j: get(SITE + f"{j[1]}/scoreboard?dates={j[3]:%Y%m%d}&limit=500{j[2]}") or {}, jobs)
+    for (lg, slug, extra, day), sb in zip(jobs, boards):
+        for ev in sb.get("events", []):
+            try:
+                c = ev["competitions"][0]
+                nm = []
+                for x in c["competitors"]:
+                    t = x["team"]
+                    raw = (t.get("name") if lg == "nfl" else t.get("location")) or ""
+                    nm.append(names.get(lg + ":" + str(t.get("id"))) or ALIAS.get(raw, raw))
+                if len(nm) != 2 or not all(nm):
+                    continue
+                w = ev.get("weather") or c.get("weather") or {}
+                if (c.get("venue") or ev.get("venue") or {}).get("indoor"):
+                    val = [None, "Indoors", 0]
+                elif w.get("temperature") is not None:
+                    val = [round(w["temperature"]), w.get("displayValue") or "", int(w.get("conditionId") or 0)]
+                else:
+                    continue
+                out[(et_date(ev["date"]), frozenset(nm))] = val
+            except Exception:
+                continue
+    return out
 
 def read_event(url, lg, names):
     ev = get(url)
@@ -499,6 +529,7 @@ def main():
 
     sched = old.get("sched", [])
     sched_at = old.get("schedAt", "")
+    sched_ran = False
     if older("schedAt", 2.9) or "nba2" not in old.get("schedLg", []) or "tbd" not in old.get("schedLg", []) or "nba4" not in old.get("schedLg", []):  # also runs once to pick up a newly added league
         base_rows = G
         RANKED.update(ap_ranks(names)[0])
@@ -510,6 +541,7 @@ def main():
         if new or not sched:
             sched = new
         sched_at = now.isoformat()
+        sched_ran = True
 
     # effective game list (static + schedule changes) used to match scores and spreads
     changed = {r[0]: r for r in sched if r[0]}
@@ -550,6 +582,21 @@ def main():
                 seen.add(key)
         elif e["spread"]:
             spreads[g[0] + "|" + g[3]] = e["spread"]
+    # weather forecast on NFL and college games (refreshed about every 3 hours, and whenever the schedule is)
+    wx_at = old.get("wxAt", "")
+    today_s = today.isoformat()
+    weather = {k: v for k, v in old.get("W", {}).items() if k[:10] >= today_s}
+    if sched_ran or older("wxAt", 2.9) or old.get("wxv") != 2:
+        try:
+            wx = fetch_weather(names, today)
+            if wx:  # an empty answer (ESPN down, or no games yet) keeps the last forecast
+                weather = {}
+                for key, g in games.items():
+                    if g[2] in ("nfl", "ncaa") and key in wx and key[0] >= today_s:
+                        weather[g[0] + "|" + g[3]] = wx[key]
+                wx_at = now.isoformat()
+        except Exception as e:  # weather must never break the rest of the update
+            ERRORS.append("weather: " + repr(e)[:80])
     ranks, poll = ap_ranks(names)
     for team, v in R["ncaa"].items():
         v[1] = ranks.get(team)
@@ -571,7 +618,7 @@ def main():
         ERRORS.append("golf: " + repr(e)[:80])
         golf = old.get("golf", [])
 
-    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba4"], sched=sched, finals=finals, spreads=spreads, R=R, races=races, golf=golf,
+    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba4"], sched=sched, finals=finals, spreads=spreads, W=weather, wxAt=wx_at, wxv=2, R=R, races=races, golf=golf,
                 stats=dict(events=len(evs), matched=len(matched), finals=len(finals), spreads=len(spreads), sched=len(sched),
                            races=len(races), golf=len(golf), poll=poll), errors=ERRORS[:12])
     json.dump(names, open(npath, "w"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
