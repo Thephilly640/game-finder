@@ -477,7 +477,7 @@ function card(g,words,now){
       ${score}${g.note?`<div class="note">${esc(g.note)}</div>`:""}
       ${g.net?`<span class="net">${esc(g.net)}</span>`:""}
       ${!g.fin&&!inP&&!done&&SP[g.iso+"|"+g.ev]?`<div class="spr">Spread: <b>${esc(SP[g.iso+"|"+g.ev])}</b></div>`:""}
-      ${!g.fin&&!inP&&!done&&(g.lg==="nfl"||g.lg==="ncaa")?wxLine(g):""}
+      ${g.lg==="nfl"||g.lg==="ncaa"?wxLine(g):""}
       ${chips}
       ${fantasyOn()&&g.lg==="nfl"?(()=>{const m=g.teams.flatMap(mineByTeam);return m.length?`<div class="fmine"><b>Your players:</b> ${m.map(x=>esc(x.n)+" ("+(x.p||"?")+")").join(", ")}</div>`:""})():""}</div>
       ${multi?"<span></span>":`<button class="star" data-i="${g.i}" aria-pressed="${fav}" aria-label="${fav?"Remove":"Save"} ${esc(g.teams[0])}">★</button>`}</article>`;

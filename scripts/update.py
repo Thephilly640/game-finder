@@ -111,9 +111,9 @@ def network(comp, lg="", teams=None):
     return s, bool(tv)
 
 def fetch_weather(names, today):
-    """ESPN's forecast for NFL and college games in the next 9 days: {(date, teams): [temp F, text, condition id]} (dome games: [None, "Indoors", 0])."""
+    """ESPN's forecast for NFL and college games from the last 7 days to the next 9: {(date, teams): [temp F, text, condition id]} (dome games: [None, "Indoors", 0])."""
     out = {}
-    jobs = [(lg, slug, extra, today + timedelta(days=i)) for lg, slug, extra in (("nfl", "nfl", ""), ("ncaa", "college-football", "&groups=80")) for i in range(10)]
+    jobs = [(lg, slug, extra, today + timedelta(days=i)) for lg, slug, extra in (("nfl", "nfl", ""), ("ncaa", "college-football", "&groups=80")) for i in range(-7, 10)]
     # ESPN's scoreboard takes one date at a time (a date range gets HTTP 400)
     boards = pmap(lambda j: get(SITE + f"{j[1]}/scoreboard?dates={j[3]:%Y%m%d}&limit=500{j[2]}") or {}, jobs)
     for (lg, slug, extra, day), sb in zip(jobs, boards):
@@ -585,14 +585,14 @@ def main():
     # weather forecast on NFL and college games (refreshed about every 3 hours, and whenever the schedule is)
     wx_at = old.get("wxAt", "")
     today_s = today.isoformat()
-    weather = {k: v for k, v in old.get("W", {}).items() if k[:10] >= today_s}
-    if sched_ran or older("wxAt", 2.9) or old.get("wxv") != 2:
+    keep_s = (today - timedelta(days=14)).isoformat()  # finished games keep the weather they had
+    weather = {k: v for k, v in old.get("W", {}).items() if k[:10] >= keep_s}
+    if sched_ran or older("wxAt", 2.9) or old.get("wxv") != 3:
         try:
             wx = fetch_weather(names, today)
             if wx:  # an empty answer (ESPN down, or no games yet) keeps the last forecast
-                weather = {}
                 for key, g in games.items():
-                    if g[2] in ("nfl", "ncaa") and key in wx and key[0] >= today_s:
+                    if g[2] in ("nfl", "ncaa") and key in wx and key[0] >= keep_s:
                         weather[g[0] + "|" + g[3]] = wx[key]
                 wx_at = now.isoformat()
         except Exception as e:  # weather must never break the rest of the update
@@ -618,7 +618,7 @@ def main():
         ERRORS.append("golf: " + repr(e)[:80])
         golf = old.get("golf", [])
 
-    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba4"], sched=sched, finals=finals, spreads=spreads, W=weather, wxAt=wx_at, wxv=2, R=R, races=races, golf=golf,
+    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba4"], sched=sched, finals=finals, spreads=spreads, W=weather, wxAt=wx_at, wxv=3, R=R, races=races, golf=golf,
                 stats=dict(events=len(evs), matched=len(matched), finals=len(finals), spreads=len(spreads), sched=len(sched),
                            races=len(races), golf=len(golf), poll=poll), errors=ERRORS[:12])
     json.dump(names, open(npath, "w"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
