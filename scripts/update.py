@@ -531,7 +531,7 @@ def main():
     sched = old.get("sched", [])
     sched_at = old.get("schedAt", "")
     sched_ran = False
-    if older("schedAt", 2.9) or "nba2" not in old.get("schedLg", []) or "tbd" not in old.get("schedLg", []) or "nba4" not in old.get("schedLg", []):  # also runs once to pick up a newly added league
+    if older("schedAt", 2.9) or "nba2" not in old.get("schedLg", []) or "tbd" not in old.get("schedLg", []) or "nba4" not in old.get("schedLg", []) or "cfp" not in old.get("schedLg", []):  # also runs once to pick up a newly added league
         base_rows = G
         RANKED.update(ap_ranks(names)[0])
         new = []
@@ -619,7 +619,7 @@ def main():
         ERRORS.append("golf: " + repr(e)[:80])
         golf = old.get("golf", [])
 
-    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba4"], sched=sched, finals=finals, spreads=spreads, W=weather, wxAt=wx_at, wxv=3, R=R, races=races, golf=golf,
+    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba4", "cfp"], sched=sched, finals=finals, spreads=spreads, W=weather, wxAt=wx_at, wxv=3, R=R, races=races, golf=golf,
                 stats=dict(events=len(evs), matched=len(matched), finals=len(finals), spreads=len(spreads), sched=len(sched),
                            races=len(races), golf=len(golf), poll=poll), errors=ERRORS[:12])
     json.dump(names, open(npath, "w"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
