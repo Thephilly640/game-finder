@@ -208,6 +208,7 @@ NATIONAL_OK = {"ABC", "CBS", "NBC / Peacock", "NBC", "FOX", "ESPN", "ESPN2", "ES
                "ACC Network", "CBS Sports Network", "The CW", "TNT / truTV", "USA Network", "ESPN / ABC"}
 
 FOX_FIX = re.compile(r"\bFox\b")
+NATIONAL_PARTS = {p for n in NATIONAL_OK for p in n.split(" / ")}  # "ABC / ESPN" and "ESPN / ABC" are the same pair of channels
 RANKED = {}  # AP rank by college team, filled before the schedule sync
 TBD_NOTE = "Kickoff time TBD"
 
@@ -260,7 +261,7 @@ def sync_football(lg, slug, days, names, static_rows, base=FB):
             return tbd_row(e, lg)
         if lg == "ncaa":
             net = FOX_FIX.sub("FOX", net)  # ESPN spells it "Fox"; the allowlist and static rows use "FOX"
-            if not (is_tv and net in NATIONAL_OK):
+            if not (is_tv and net and all(p in NATIONAL_PARTS for p in net.split(" / "))):
                 return None
         sep = " vs. " if e["neutral"] else " at "
         ev = e["away"] + sep + e["home"]
