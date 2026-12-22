@@ -25,9 +25,11 @@ ALIAS = {"Massachusetts": "UMass", "Connecticut": "UConn", "Hawai'i": "Hawaii", 
          "App State": "Appalachian State"}
 NET = {"USA Net": "USA Network", "CBSSN": "CBS Sports Network", "FS1": "FS1", "BTN": "Big Ten Network",
        "SECN": "SEC Network", "ACCN": "ACC Network", "truTV": "TNT / truTV", "TNT": "TNT / truTV", "NFLN": "NFL Network",
-       "NFL Net": "NFL Network", "Prime": "Prime Video", "CW": "The CW"}
+       "NFL Net": "NFL Network", "Fox": "FOX", "Prime": "Prime Video", "CW": "The CW"}
 NBA_NATIONAL = {"ABC", "ESPN", "ESPN2", "NBC", "NBC / Peacock", "Peacock", "NBCSN", "NBCSN / NBC", "NBA TV", "Prime Video"}
 ERRORS = []
+_n = datetime.now(ET)
+SEASON = _n.year if _n.month >= 7 else _n.year - 1  # football season year
 _cache = {}
 
 def get(url, quiet=False):
@@ -172,7 +174,7 @@ def detail(e):
     e["ascore"], e["hscore"] = (sc("away"), sc("home")) if done else (0, 0)
     e["arec"], e["hrec"] = rc("away"), rc("home")
     e["spread"] = None
-    if not done and c.get("odds") and ref(c["odds"]):
+    if not done and not e.get("far") and c.get("odds") and ref(c["odds"]):
         o = None
         for n in range(3):  # the odds feed sometimes comes back empty on the first try
             o = get(ref(c["odds"]) + ("&" if "?" in ref(c["odds"]) else "?") + "r=%d" % n)
@@ -197,8 +199,8 @@ def detail(e):
     return e
 
 def ap_ranks(names):
-    for wk in range(9, 0, -1):
-        j = get(CORE + f"football/leagues/college-football/seasons/2026/types/2/weeks/{wk}/rankings/1", quiet=True)
+    for wk in range(16, 0, -1):  # newest AP poll of the season
+        j = get(CORE + f"football/leagues/college-football/seasons/{SEASON}/types/2/weeks/{wk}/rankings/1", quiet=True)
         if j and j.get("ranks"):
             return {team_name(ref(r["team"]), "ncaa", names): r.get("current") for r in j["ranks"] if team_name(ref(r["team"]), "ncaa", names)}, (j.get("date") or "")[:10]
     return {}, ""
@@ -209,6 +211,10 @@ NATIONAL_OK = {"ABC", "CBS", "NBC / Peacock", "NBC", "FOX", "ESPN", "ESPN2", "ES
 
 FOX_FIX = re.compile(r"\bFox\b")
 NATIONAL_PARTS = {p for n in NATIONAL_OK for p in n.split(" / ")}  # "ABC / ESPN" and "ESPN / ABC" are the same pair of channels
+def carried(net, is_tv):
+    """College games are listed only when they are on national TV."""
+    return bool(is_tv and net and all(p in NATIONAL_PARTS for p in FOX_FIX.sub("FOX", net).split(" / ")))
+
 RANKED = {}  # AP rank by college team, filled before the schedule sync
 TBD_NOTE = "Kickoff time TBD"
 
@@ -252,7 +258,8 @@ def sync_football(lg, slug, days, names, static_rows, base=FB):
             new_iso = g[0] if ph or parse_dt(g[0]) == parse_dt(e["iso"]) else e["iso"]
             new_net = net if (net and net != "TBD" and not ph and (is_tv or not g[5]) and net != g[5]) else g[5]
             if new_iso != g[0] or new_net != g[5]:
-                return [g[0] + "|" + g[3], new_iso, g[1], lg, g[3], g[4], new_net, ""]
+                note = "" if "TBD" in g[4] and not ph and new_net not in ("", "TBD") else g[4]  # time and channel are set now
+                return [g[0] + "|" + g[3], new_iso, g[1], lg, g[3], note, new_net, ""]
             return None
         # a game the app does not have yet (skip it if a team already has a game that day under another spelling)
         if any((t, parse_dt(e["iso"]).date()) in have_day for t in teams):
@@ -261,7 +268,7 @@ def sync_football(lg, slug, days, names, static_rows, base=FB):
             return tbd_row(e, lg)
         if lg == "ncaa":
             net = FOX_FIX.sub("FOX", net)  # ESPN spells it "Fox"; the allowlist and static rows use "FOX"
-            if not (is_tv and net and all(p in NATIONAL_PARTS for p in net.split(" / "))):
+            if not carried(net, is_tv):
                 return None
         sep = " vs. " if e["neutral"] else " at "
         ev = e["away"] + sep + e["home"]
@@ -350,10 +357,10 @@ def f1_gap(c):
         return dv if dv.startswith("+") else "+" + dv
     return ""
 
-def racing_results(names, known):
+def racing_results(names, known, back=14):
     """Winner + top 10 for races that have finished and are not already in the app."""
     today = datetime.now(ET).date()
-    rng = f"{today - timedelta(days=14):%Y%m%d}-{today:%Y%m%d}"
+    rng = f"{today - timedelta(days=back):%Y%m%d}-{today:%Y%m%d}"
     res = []
     for slug, lg, sub in (("nascar-premier", "nascar", "cup"), ("nascar-secondary", "nascar", "oreilly"),
                           ("nascar-truck", "nascar", "truck"), ("f1", "f1", "")):
@@ -487,7 +494,7 @@ POS = {"OT": "OL", "G": "OL", "C": "OL", "OG": "OL", "T": "OL", "DE": "DL", "DT"
        "CB": "DB", "S": "DB", "FS": "DB", "SS": "DB", "SAF": "DB", "PK": "K", "H": "LS"}
 
 def roster(team_id):
-    base = FB + f"nfl/seasons/2026/teams/{team_id}/athletes?limit=200"
+    base = FB + f"nfl/seasons/{SEASON}/teams/{team_id}/athletes?limit=200"
     lst = get(base)
     urls = [ref(i) for i in (lst or {}).get("items", []) if ref(i)]
     def ath(u):
@@ -498,7 +505,7 @@ def roster(team_id):
     return [x for x in pmap(ath, urls, 6) if x]
 
 def refresh_rosters(names):
-    lst = get(FB + "nfl/seasons/2026/teams?limit=40")
+    lst = get(FB + f"nfl/seasons/{SEASON}/teams?limit=40")
     out = {}
     for t in (lst or {}).get("items", []):
         n = team_name(ref(t), "nfl", names)
@@ -531,7 +538,7 @@ def main():
     sched = old.get("sched", [])
     sched_at = old.get("schedAt", "")
     sched_ran = False
-    if older("schedAt", 2.9) or "nba2" not in old.get("schedLg", []) or "tbd" not in old.get("schedLg", []) or "nba4" not in old.get("schedLg", []) or "cfp" not in old.get("schedLg", []):  # also runs once to pick up a newly added league
+    if older("schedAt", 2.9) or "nba2" not in old.get("schedLg", []) or "tbd" not in old.get("schedLg", []) or "nba4" not in old.get("schedLg", []) or "cfp" not in old.get("schedLg", []) or "keep" not in old.get("schedLg", []):  # also runs once to pick up a newly added league
         base_rows = G
         RANKED.update(ap_ranks(names)[0])
         new = []
@@ -540,6 +547,15 @@ def main():
         new += sync_football("nba", "nba", NBA_DAYS, names, base_rows, BB)
         new += sync_racing(names, base_rows, XUP)
         if new or not sched:
+            # the sync only looks from today on: keep moved games, and games from the last 2 days that may still need a final
+            row_key = lambda r: (r[3], et_date(r[1]), frozenset(split_teams(r[4])))
+            have, orig = {row_key(r) for r in new}, {r[0] for r in new if r[0]}
+            yday, old_cut = ((now - timedelta(days=n)).strftime("%Y-%m-%d") for n in (2, 60))
+            today_d = now.strftime("%Y-%m-%d")
+            for r in sched:
+                d = et_date(r[1])
+                if r[3] in ("nfl", "ncaa", "nba") and d < today_d and (r[0] not in orig and d >= old_cut if r[0] else row_key(r) not in have and d >= yday):
+                    new.append(r)
             sched = new
         sched_at = now.isoformat()
         sched_ran = True
@@ -559,21 +575,39 @@ def main():
                 games[(et_date(g[0]), frozenset(t))] = g
 
     today = now.date()
-    rng = f"{today - timedelta(days=1):%Y%m%d}-{today + timedelta(days=8):%Y%m%d}"
+    backfill = "keep" not in old.get("schedLg", [])  # once: recover finals that were missed before
     evs = []
     for lg, slug, base in (("nfl", "nfl", FB), ("ncaa", "college-football", FB), ("nba", "nba", BB)):
-        lst = get(base + f"{slug}/events?dates={rng}&limit=600")
-        urls = [ref(i) for i in (lst or {}).get("items", []) if ref(i)]
+        back = 3 if not backfill else NBA_KEEP if lg == "nba" else 45
+        ahead = 30 if sched_ran and lg != "nba" else 8  # the long look keeps records right on games weeks away
+        urls, d0, last = [], today - timedelta(days=back), today + timedelta(days=ahead)
+        while d0 <= last:
+            d1 = min(d0 + timedelta(days=9), last)
+            lst = get(base + f"{slug}/events?dates={d0:%Y%m%d}-{d1:%Y%m%d}&limit=600")
+            urls += [ref(i) for i in (lst or {}).get("items", []) if ref(i) and ref(i) not in urls]
+            d0 = d1 + timedelta(days=1)
         evs += [x for x in pmap(lambda u: read_event(u, lg, names), urls) if x]
-    matched = [e for e in evs if (e["date"], frozenset((e["away"], e["home"]))) in games]
+    evs.sort(key=lambda e: e["iso"])  # oldest first, so the newest record wins
+    ekey = lambda e: (e["date"], frozenset((e["away"], e["home"])))
+    def wanted(e):
+        """In the app, or an already started game that belongs in it (so a final is never missed)."""
+        if ekey(e) in games:
+            return True
+        if not e["away"] or not e["home"] or parse_dt(e["iso"]) > now:
+            return False
+        return e["lg"] in ("nfl", "nba") or carried(*network(e["c"], "ncaa"))
+    matched = [e for e, ok in zip(evs, pmap(wanted, evs)) if ok]
+    for e in matched:
+        e["far"] = e["date"] > (today + timedelta(days=8)).isoformat()
     pmap(detail, matched)
 
     finals = old.get("finals", [])
     seen = {(f[0], frozenset((f[2], f[4]))) for f in finals}
-    spreads, R = {}, {"nfl": {}, "ncaa": {}, "nba": {}}
+    spreads = {}
+    R = {lg: {k: list(v) for k, v in old.get("R", {}).get(lg, {}).items()} for lg in ("nfl", "ncaa", "nba")}  # keep the last known record
     for e in matched:
         key = (e["date"], frozenset((e["away"], e["home"])))
-        g = games[key]
+        g = games.get(key)
         for team, rec in ((e["away"], e["arec"]), (e["home"], e["hrec"])):
             if rec:
                 R[e["lg"]][team] = [rec, None]
@@ -581,7 +615,7 @@ def main():
             if key not in seen:
                 finals.append([e["date"], e["lg"], e["away"], e["ascore"], e["home"], e["hscore"], e["ot"], e["note"], e["arec"], e["hrec"]])
                 seen.add(key)
-        elif e["spread"]:
+        elif e["spread"] and g:
             spreads[g[0] + "|" + g[3]] = e["spread"]
     # weather forecast on NFL and college games (refreshed about every 3 hours, and whenever the schedule is)
     wx_at = old.get("wxAt", "")
@@ -600,7 +634,8 @@ def main():
             ERRORS.append("weather: " + repr(e)[:80])
     ranks, poll = ap_ranks(names)
     for team, v in R["ncaa"].items():
-        v[1] = ranks.get(team)
+        if ranks:  # keep the old ranks if the poll could not be read
+            v[1] = ranks.get(team)
     cutoff = (today - timedelta(days=45)).strftime("%Y-%m-%d")
     nba_cut = (today - timedelta(days=NBA_KEEP)).strftime("%Y-%m-%d")
     finals = [f for f in finals if f[0] >= (nba_cut if f[1] == "nba" else cutoff)]
@@ -609,8 +644,8 @@ def main():
     redo_from = (today - timedelta(days=14)).strftime("%Y-%m-%d")
     races = [r for r in races if not (r[0] >= redo_from and r[5] and len(r[5][0]) < 3)]  # recent races saved before gaps existed: fetch again
     known = set(static_races) | {(r[1], r[2], r[0]) for r in races}
-    races += racing_results(names, known)
-    races = [r for r in races if r[0] >= cutoff]
+    races += racing_results(names, known, 14 if "races" in old.get("schedLg", []) else 90)  # once: look back 90 days for missed races
+    races = [r for r in races if r[0] >= (today - timedelta(days=200)).isoformat()]  # keep the season of race results
 
     cutoff_g = (today - timedelta(days=21)).isoformat()
     try:
@@ -619,7 +654,7 @@ def main():
         ERRORS.append("golf: " + repr(e)[:80])
         golf = old.get("golf", [])
 
-    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba4", "cfp"], sched=sched, finals=finals, spreads=spreads, W=weather, wxAt=wx_at, wxv=3, R=R, races=races, golf=golf,
+    data = dict(updated=stamp(), schedAt=sched_at, schedLg=["nba2", "tbd", "nba4", "cfp", "keep", "races"], sched=sched, finals=finals, spreads=spreads, W=weather, wxAt=wx_at, wxv=3, R=R, races=races, golf=golf,
                 stats=dict(events=len(evs), matched=len(matched), finals=len(finals), spreads=len(spreads), sched=len(sched),
                            races=len(races), golf=len(golf), poll=poll), errors=ERRORS[:12])
     json.dump(names, open(npath, "w"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
